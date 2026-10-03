@@ -18,7 +18,7 @@ export class San_AddFace extends plugin {
             name: 'San-plugin表情功能',
             dsc: 'San-plugin表情功能',
             event: 'message',
-            priority: 'cfg_priority',
+            priority: cfg_priority,
             rule: [
                 { reg: '^#?(全局)?(批量|连续|多个|持续)?添加.*$', fnc: 'add' },
                 { reg: '^#?(散|san|San)?表情列表$', fnc: 'facelist' },
