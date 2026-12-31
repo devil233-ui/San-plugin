@@ -230,6 +230,10 @@ export class San_AddFace extends plugin {
         let obj = await tool.readFromJsonFile(faceFile);
         let facelist = obj[match[2]]?.list;
         if (!facelist) { e.reply("未找到该表情哦"); return; }
+        const allList = facelist;
+        facelist = facelist.filter(hasImageFile);
+        if (facelist.length < 1) { e.reply("该表情的图片文件丢失了，发不出来，可以重新添加一次~"); return; }
+        if (facelist.length !== allList.length) logger.warn(`[San-Plugin] 「${match[2]}」有 ${allList.length - facelist.length} 条图片文件缺失，已跳过`);
         if (facelist.length < 10) { sendNub = facelist.length; }
         let replymsg = [];
         let tempFacelist = [...facelist];
@@ -279,6 +283,10 @@ export class San_AddFace extends plugin {
             e.reply("记录库中未找到该表情，或该词条下为空哦"); 
             return; 
         }
+        const allList = facelist;
+        facelist = facelist.filter(hasImageFile);
+        if (facelist.length !== allList.length) logger.warn(`[San-Plugin] 「${tag}」有 ${allList.length - facelist.length} 条图片文件缺失，已跳过`);
+        if (facelist.length === 0) { e.reply("该表情的图片文件都丢失了，发不出来，可以重新添加一次~"); return; }
 
         // 核心修改：定义分批大小，留出安全余量防风控
         const CHUNK_SIZE = 10; 
@@ -352,6 +360,14 @@ export class San_AddFace extends plugin {
         } else { list.forEach((_, i) => indexArr.push(i)); }
 
         if (indexArr.length < 1) return false;
+        const allCount = indexArr.length;
+        indexArr = indexArr.filter(i => hasImageFile(list[i]));
+        if (indexArr.length < 1) {
+            logger.warn(`[San-Plugin] 「${msg}」的图片文件全部缺失，跳过发送`);
+            e.reply(`「${msg}」的表情图片文件丢失了，发不出来，可以重新添加一次~`);
+            return false;
+        }
+        if (indexArr.length !== allCount) logger.warn(`[San-Plugin] 「${msg}」有 ${allCount - indexArr.length} 条图片文件缺失，已跳过`);
         let face = list[indexArr[Math.floor(Math.random() * indexArr.length)]];
         let addTime = face?.time || null;
 
@@ -403,6 +419,13 @@ async function isAddOpen() { let Cfg = await tool.readyaml('./plugins/San-plugin
 async function isAddOnlyOpen() { let Cfg = await tool.readyaml('./plugins/San-plugin/config/config.yaml'); return !!Cfg.add_onlyMaster; }
 async function isFaceGroupApart() { let Cfg = await tool.readyaml('./plugins/San-plugin/config/config.yaml'); return !!Cfg.face_groupApart; }
 async function getFaceData() { return await tool.readFromJsonFile(faceFile); }
+
+// 发图前检查图片文件是否真的存在（文件被删/丢失时跳过，避免把不存在的路径交给协议端报错）
+function hasImageFile(face) {
+    if (face?.type != "image") return true;
+    if (!face.imageFile) return false;
+    try { return fs.existsSync(path.resolve(face.imageFile)); } catch { return false; }
+}
 
 async function safeDownloadImage(url, targetPath) {
     try {
